@@ -1,0 +1,11 @@
+node_modules
+.git
+.github
+.vscode
+Dockerfile
+README.md
+*.log
+.env
+build
+coverage
+.trivyignore

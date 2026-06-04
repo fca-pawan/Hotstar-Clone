@@ -1,0 +1,14 @@
+version: '3.3'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hotstar
+    image: hotstar-clone:latest
+    ports:
+      - "3000:3000"   # Change as needed
+    environment:
+      - ENV=development
+    restart: unless-stopped

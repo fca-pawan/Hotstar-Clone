@@ -1,0 +1,67 @@
+---
+- name: Install Docker, build image, and deploy container
+  hosts: localhost
+  connection: local
+  become: yes
+  gather_facts: no
+
+  vars:
+    image_name: hotstar-clone
+    container_name: hotstar
+    project_dir: "{{ playbook_dir }}"
+
+  tasks:
+
+    - name: Install required packages
+      apt:
+        name:
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+        update_cache: yes
+
+    - name: Start and enable Docker
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Check if Trivy is installed
+      command: trivy --version
+      register: trivy_check
+      ignore_errors: yes
+      changed_when: false
+
+    - name: Download Trivy
+      get_url:
+        url: https://github.com/aquasecurity/trivy/releases/download/v0.69.3/trivy_0.69.3_Linux-64bit.deb
+        dest: /tmp/trivy.deb
+      when: trivy_check.rc != 0
+
+    - name: Install Trivy
+      apt:
+        deb: /tmp/trivy.deb
+      when: trivy_check.rc != 0
+
+    - name: Build Docker Image
+      command: docker build -t {{ image_name }}:latest .
+      args:
+        chdir: "{{ project_dir }}"
+
+    - name: Scan Docker image using Trivy
+      command: trivy image --severity HIGH,CRITICAL {{ image_name }}:latest
+      register: trivy_scan
+      ignore_errors: yes
+
+    - name: Save Trivy report
+      copy:
+        content: "{{ trivy_scan.stdout }}"
+        dest: "{{ project_dir }}/trivy_report.txt"
+
+    - name: Remove existing container
+      command: docker rm -f {{ container_name }}
+      ignore_errors: yes
+
+    - name: Run Docker container
+      command: docker run -d -p 3000:3000 --name {{ container_name }} {{ image_name }}:latest
